@@ -67,6 +67,7 @@ python -m alembic upgrade head
 uvicorn app.asgi:app --port 8000
 ```
 
+服务启动时会检查 `wecom_callback_event` 是否可读，缺表会在启动阶段失败并提示先执行迁移。
 预期输出：`Uvicorn running` 后，`curl` 健康检查返回 `{"status":"ok"}`：
 
 ```
@@ -79,23 +80,24 @@ curl -s -o /dev/null -w '%{http_code}\n' http://<callback-host>:8000/healthz
 
 ### GET `/api/wecom/callback`（企业微信后台校验 URL）
 
-1. 取 `msg_signature`、`timestamp`、`nonce`、`echostr`；缺参数 → 400。
-2. `timestamp` 与服务端时间相差 > `WECOM_MAX_CLOCK_SKEW_SECONDS` → 403。
-3. 用 `token + timestamp + nonce + echostr` 四个值字典序排序拼接后 SHA-1，与 `msg_signature` 常数时间比较；不匹配 → 403（**不解密**）。
-4. 解密 `echostr`，校验 `receiveid == WECOM_CORP_ID`，返回明文（`text/plain`）。
+1. 取 `msg_signature`、`timestamp`、`nonce`、`echostr`；缺任一参数 → 403 `missing_parameter`；`timestamp` 非正整数 → 403 `invalid_timestamp`。
+2. 用 `token + timestamp + nonce + echostr` 四个值字典序排序拼接后 SHA-1，与 `msg_signature` 常数时间比较；不匹配 → 403（**不解密**）。
+3. `timestamp` 与服务端时间相差 > `WECOM_MAX_CLOCK_SKEW_SECONDS` → 403 `timestamp_out_of_window`。
+4. 解密 `echostr`，校验 `receiveid == WECOM_CORP_ID`；失败 → 403 `decrypt_failed`。成功返回明文（`text/plain`）。
 
 ### POST `/api/wecom/callback`（事件推送）
 
 处理顺序固定，任何一步失败都不会进入下一步：
 
-1. 请求体大小检查（> 1 MiB → 413）；解析外层 XML，取 `Encrypt`（缺失/非法 → 400）。
-2. `timestamp` 偏差检查（> 300 秒 → 403）。
-3. 签名校验（失败 → 403，此时**尚未解密**，响应体只有错误码）。
-4. AES-256-CBC 解密：`EncodingAESKey + "="` Base64 解码得 32 字节密钥，IV 取密钥前 16 字节；
+1. 请求体大小检查（> 1 MiB → 413 `payload_too_large`）；解析外层 XML（非法 → 400 `invalid_envelope`），取 `Encrypt`（缺失 → 400 `missing_encrypt`）。
+2. 取查询参数；缺失 → 403 `missing_parameter`；`timestamp` 非正整数 → 403 `invalid_timestamp`。
+3. 签名校验（失败 → 403 `invalid_signature`，此时**尚未解密**，响应体只有错误码）。
+4. `timestamp` 偏差检查（> 300 秒 → 403 `timestamp_out_of_window`）。
+5. AES-256-CBC 解密：`EncodingAESKey + "="` Base64 解码得 32 字节密钥，IV 取密钥前 16 字节；
    PKCS#7 以 32 字节为块去填充。
-5. 按 `16 字节随机串 + 4 字节大端长度 + 消息体 + receiveid` 拆包；长度越界、UTF-8 非法、`receiveid` 不匹配 → 400。
-6. 安全解析事件 XML（拒绝 `DOCTYPE`/`ENTITY`，根元素必须是 `xml`），归一化为四类事件之一。
-7. 计算去重键并入库；首次写入调用业务处理器且置 `processed`，重复推送返回 `success` 但不再调用处理器。
+6. 按 `16 字节随机串 + 4 字节大端长度 + 消息体 + receiveid` 拆包；长度越界、UTF-8 非法、`receiveid` 不匹配 → 403 `decrypt_failed`。
+7. 安全解析事件 XML（拒绝 `DOCTYPE`/`ENTITY`，根元素必须是 `xml`），归一化为四类事件之一；非法 → 400 `invalid_event`；未支持的事件类型返回 `success` 但不落库。
+8. 计算去重键并入库；首次写入调用业务处理器且置 `processed`，重复推送返回 `success` 但不再调用处理器。
 
 成功统一返回 `text/plain` 的 `success`（企业微信要求 200 + 非错误响应体）。
 
@@ -103,11 +105,14 @@ curl -s -o /dev/null -w '%{http_code}\n' http://<callback-host>:8000/healthz
 
 | 状态码 | `error` | 触发条件 |
 | --- | --- | --- |
-| 400 | `invalid_envelope` | 外层 XML 缺 `Encrypt` 或结构非法 |
-| 400 | `decrypt_failed` | 解密/拆包/`receiveid`/UTF-8 校验失败 |
-| 400 | `invalid_event` | 事件 XML 非法、含 DTD、或事件类型不在支持范围 |
-| 403 | `invalid_signature` | 签名不匹配 |
-| 403 | `timestamp_out_of_window` | 时间戳偏差超限 |
+| 400 | `invalid_envelope` | 外层 XML 结构非法 |
+| 400 | `missing_encrypt` | 外层 XML 缺 `Encrypt` |
+| 400 | `invalid_event` | 事件 XML 非法、含 DTD、字段不合法 |
+| 403 | `missing_parameter` | 缺少 `msg_signature` / `timestamp` / `nonce`（GET 另含 `echostr`） |
+| 403 | `invalid_timestamp` | `timestamp` 不是正整数 |
+| 403 | `invalid_signature` | 签名不匹配（此时不解密） |
+| 403 | `timestamp_out_of_window` | 时间戳偏差超过阈值 |
+| 403 | `decrypt_failed` | 解密/拆包/`receiveid`/UTF-8 校验失败 |
 | 413 | `payload_too_large` | 请求体超过上限 |
 | 500 | `processing_failed` | 业务处理器抛错；事件行保留 `failed` 供重试 |
 
