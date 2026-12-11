@@ -1,0 +1,18 @@
+{
+  "note": "Fictional test vector for this POC; not a real WeCom credential.",
+  "token": "poc2521token9f4c",
+  "encoding_aes_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "corp_id": "wwpoc2521democorp",
+  "random_prefix_hex": "000102030405060708090a0b0c0d0e0f",
+  "signature_timestamp": "1765012800",
+  "signature_nonce": "poc-nonce-9c31",
+  "echo_plain": "poc-echo-5b1d",
+  "echo_encrypted": "8pAAtipJn9Cp85pq3S53gNXNMW7lvJ6rmKPbBtSSI0leU0SF6PLGSgUb/aQv0eN/fjs9WZwVfXV12/cEhHjEvw==",
+  "echo_signature": "75b13ca99599256b9249c6d9f10dd37b198c013e",
+  "change_contact_xml": "<xml><ToUserName>wwpoc2521democorp</ToUserName><FromUserName>poc-sys-1001</FromUserName><CreateTime>1765012800</CreateTime><MsgType>event</MsgType><Event>change_contact</Event><ChangeType>create_user</ChangeType><UserID>poc-staff-2001</UserID></xml>",
+  "change_contact_encrypted": "8pAAtipJn9Cp85pq3S53gCayW4l9FlKVgVkIhgR3JuWjNx0w+ZbktC0+8j36ZcK175B9+7TRGljQE/zut9j3ZzfxSd/hfLLss8gZkttPMuH9Y6H+ZxLj7OPhbJgXzMfSOeH/t5wG8NvCwvZuKFsOBrqrzdEoottH4fn1lj/tl2NQ4Hy+TmhfvueGnz3iZ317/yYC5bD/UWYyqGUIctD/2YsDW2vj2YOC2ZKeN6dgawVOkVicLLYqE8rOKtM/MNbG2LdaiHpGOYbsVJHcYtVsSPU4xiId+e9pAAwoVzsImqp5pa4XOZYQj+ufvm/NY4gOsC8eigaydAMZYbkwN7Ee2+tZZakw2RSGysTT94rtFmuZEMazr/Vh3Z7/hihFEUSg",
+  "change_contact_signature": "f66c6535c32415f517eb8a4cecc6688c28376506",
+  "external_add_xml": "<xml><ToUserName>wwpoc2521democorp</ToUserName><FromUserName>poc-sys-1001</FromUserName><CreateTime>1765012801</CreateTime><MsgType>event</MsgType><Event>change_external_contact</Event><ChangeType>add_external_contact</ChangeType><UserID>poc-staff-2001</UserID><ExternalUserID>poc-ext-3001</ExternalUserID><State>poc-state-01</State></xml>",
+  "external_add_encrypted": "8pAAtipJn9Cp85pq3S53gH60MXB6d7ayDr8b5x6qAx34nyoqyjNJE9KfoWf++bUtjhdLMBio6/qXj7ap/rquWh3KNEmLioOmh0EY4NBDlsqcaCvDiLR+vZUcO02xXeAzPNpplHlMtV7HzxyLIkbbKyvk99bGaJLupNZP+auWMm5AixjFKHEBoUqg3faR6ulpdvgiQBbkpDPBIiVcvJd8kPL9s7ykMxL/mw7nfybjzaV9UZn56UX+I4SXfM/cVKzZycGmGO2Ce/fRfGvW4cwKEIM2YCkffzQfNHk4PA1CmFGDJZLKNuHv6i4k81UAJm5/aR21RglE6DUrOVF3Mgnb0Yoz/EmhDNrTyqxtBBbYenTO8KUWcwcr1qeWhSw1qKusmxKQpSlbEvuoRonaLveP/UK7uDCPtwlbNlNHi1FpohC0PuH6pBxTSrcplJdG1nihg62ThUjCMQXIyFqFgYjtgs0Mx60D9vM0O/qV2MR/HTh7ANvhyEVvCRZJdsg/Rseh",
+  "external_add_signature": "fcbff28f757d21dad16cb82b561c2393d662b427"
+}

@@ -1,0 +1,19 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_wecom_callback_event, 创建企业微信回调事件表
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0001_wecom_callback_event -> , 创建企业微信回调事件表
+server_version=16.16
+database=wecom_poc_2521
+table_exists_after_upgrade=True
+column_count=13
+columns=id,org_id,site_id,dedup_key,event_type,payload_json,status,received_at,processed_at,created_at,created_by,updated_at,deleted_at
+unique_constraints=uq_wecom_callback_event_dedup_key
+index_count=5
+indexes=ix_wecom_callback_event_event_type,ix_wecom_callback_event_received_at,ix_wecom_callback_event_status,pk_wecom_callback_event,uq_wecom_callback_event_dedup_key
+payload_json_type=jsonb
+duplicate_key_rejected=True
+table_absent_after_downgrade=True
+database_dropped=wecom_poc_2521
+RESULT: OK
