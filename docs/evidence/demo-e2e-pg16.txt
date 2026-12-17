@@ -1,0 +1,24 @@
+GET /healthz -> 200 {"status":"ok"}
+GET callback (valid signature) -> 200 body='poc-echo-demo'
+GET callback (bad signature) -> 403 {"error":"invalid_signature"}
+GET callback (stale timestamp) -> 403 {"error":"timestamp_out_of_window"}
+POST create_user attempt 1 -> 200 success
+POST create_user attempt 2 -> 200 success
+POST create_user attempt 3 -> 200 success
+POST add_external_contact attempt 1 -> 200 success
+POST add_external_contact attempt 2 -> 200 success
+POST add_external_contact attempt 3 -> 200 success
+POST del_external_contact attempt 1 -> 200 success
+POST del_external_contact attempt 2 -> 200 success
+POST del_external_contact attempt 3 -> 200 success
+POST edit_external_contact attempt 1 -> 200 success
+POST edit_external_contact attempt 2 -> 200 success
+POST edit_external_contact attempt 3 -> 200 success
+POST (stale timestamp) -> 403 {"error":"timestamp_out_of_window"}
+database backend=postgresql version=16.16
+rows for one dedup key -> 1
+rows for one dedup key -> 1
+rows for one dedup key -> 1
+rows for one dedup key -> 1
+rows with status=processed -> 4
+demo finished failures=0 at 2026-12-17T04:20:26.219030+00:00

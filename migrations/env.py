@@ -39,8 +39,11 @@ def run_migrations_online() -> None:
     engine = create_engine(database_url, poolclass=pool.NullPool)
     with engine.connect() as connection:
         if schema:
-            connection.exec_driver_sql(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
-            connection.exec_driver_sql(f'SET search_path TO "{schema}", public')
+            # 先提交建 schema 与会话级 SET，再交给 Alembic 开启并提交迁移事务。
+            # 否则这里的隐式事务会让后面的迁移 DDL 不落库。
+            with connection.begin():
+                connection.exec_driver_sql(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+                connection.exec_driver_sql(f'SET search_path TO "{schema}", public')
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

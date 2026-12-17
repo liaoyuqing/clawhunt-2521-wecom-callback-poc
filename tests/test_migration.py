@@ -1,4 +1,8 @@
-"""迁移验证：Alembic upgrade 建表、唯一约束生效、downgrade 可回滚。"""
+"""迁移验证：Alembic upgrade 建表、唯一约束生效、downgrade 可回滚。
+
+沿用 isolated_db_backend 夹具：设置 TEST_DATABASE_URL 时每个用例用独立临时 schema 跑 PG，
+未设置时用临时 SQLite；用例结束由夹具清理 schema 或删除临时文件。
+"""
 
 from __future__ import annotations
 
@@ -9,18 +13,21 @@ import uuid
 import pathlib
 
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TABLE = "wecom_callback_event"
 
 
-def _alembic(db_url: str, *args: str) -> subprocess.CompletedProcess:
+def _alembic(db_url: str, schema: str | None, *args: str) -> subprocess.CompletedProcess:
     env = os.environ.copy()
     env["DATABASE_URL"] = db_url
     env["PYTHONPATH"] = str(ROOT)
-    env.pop("POC_DB_SCHEMA", None)
+    if schema is not None:
+        env["POC_DB_SCHEMA"] = schema
+    else:
+        env.pop("POC_DB_SCHEMA", None)
     return subprocess.run(
         [sys.executable, "-m", "alembic", *args],
         cwd=ROOT,
@@ -33,13 +40,15 @@ def _alembic(db_url: str, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_upgrade_creates_table_and_unique_constraint(tmp_path):
-    db_url = f"sqlite:///{tmp_path / 'migration.sqlite3'}"
-    completed = _alembic(db_url, "upgrade", "head")
+def test_upgrade_creates_table_and_unique_constraint(
+    isolated_db_backend, make_isolated_engine
+):
+    db_backend = isolated_db_backend
+    completed = _alembic(db_backend.url, db_backend.schema, "upgrade", "head")
     assert completed.returncode == 0, completed.stderr
     assert "Running upgrade" in completed.stderr
 
-    engine = create_engine(db_url)
+    engine = make_isolated_engine()
     try:
         inspector = inspect(engine)
         assert TABLE in inspector.get_table_names()
@@ -93,13 +102,13 @@ def test_upgrade_creates_table_and_unique_constraint(tmp_path):
         engine.dispose()
 
 
-def test_downgrade_removes_table(tmp_path):
-    db_url = f"sqlite:///{tmp_path / 'rollback.sqlite3'}"
-    assert _alembic(db_url, "upgrade", "head").returncode == 0
-    downgraded = _alembic(db_url, "downgrade", "base")
+def test_downgrade_removes_table(isolated_db_backend, make_isolated_engine):
+    db_backend = isolated_db_backend
+    assert _alembic(db_backend.url, db_backend.schema, "upgrade", "head").returncode == 0
+    downgraded = _alembic(db_backend.url, db_backend.schema, "downgrade", "base")
     assert downgraded.returncode == 0, downgraded.stderr
 
-    engine = create_engine(db_url)
+    engine = make_isolated_engine()
     try:
         assert TABLE not in inspect(engine).get_table_names()
     finally:

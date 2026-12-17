@@ -2,7 +2,8 @@
 
 只从环境变量读取凭据与入口地址，输出经过脱敏（不打印地址、Token、AESKey 与明文报文）。
 
-环境变量：DEMO_BASE_URL、WECOM_TOKEN、WECOM_ENCODING_AES_KEY、WECOM_CORP_ID、DATABASE_URL
+环境变量：DEMO_BASE_URL、WECOM_TOKEN、WECOM_ENCODING_AES_KEY、WECOM_CORP_ID、DATABASE_URL。
+DATABASE_URL 必填且必须指向服务实际使用的同一个库（目标 PostgreSQL 16；本地可选 SQLite）。
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ TOKEN = os.environ["WECOM_TOKEN"]
 AES_KEY = os.environ["WECOM_ENCODING_AES_KEY"]
 CORP_ID = os.environ["WECOM_CORP_ID"]
 KEY = decode_encoding_aes_key(AES_KEY)
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./wecom_callback.db")
+DATABASE_URL = os.environ["DATABASE_URL"]
 
 
 def call(method: str, path: str, params: dict | None = None, body: bytes | None = None):
@@ -159,6 +160,13 @@ def main() -> int:
 
     engine = create_engine(DATABASE_URL)
     with engine.connect() as connection:
+        if engine.dialect.name == "postgresql":
+            version = connection.execute(text("SHOW server_version")).scalar_one()
+        elif engine.dialect.name == "sqlite":
+            version = connection.execute(text("SELECT sqlite_version()")).scalar_one()
+        else:
+            raise RuntimeError("unsupported demo database backend")
+        print(f"database backend={engine.dialect.name} version={version}")
         for dedup_key in dedup_keys:
             count = connection.execute(
                 text("SELECT count(*) FROM wecom_callback_event WHERE dedup_key = :key"),
